@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "sync:api": "openapi-typescript http://localhost:8080/v3/api-docs -o src/lib/openapi.d.ts"
+    "test": "tsc --module commonjs --moduleResolution node --target ES2022 --esModuleInterop --skipLibCheck --outDir .tmp-test tests/api-client.test.ts && node --test .tmp-test/tests/api-client.test.js && rm -rf .tmp-test",
+    "sync:api": "openapi-typescript ../contracts/openapi.json -o src/lib/openapi.d.ts"
   },
   "dependencies": {
     "next": "^15.1.0",

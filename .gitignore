@@ -1,6 +1,9 @@
 node_modules/
 .next/
+.tmp-test/
 target/
+*.tsbuildinfo
+next-env.d.ts
 .DS_Store
 *.log
 .env

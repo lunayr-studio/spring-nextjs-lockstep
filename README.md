@@ -1,22 +1,34 @@
 # spring-nextjs-lockstep
 
-Production-oriented B2B SaaS starter pairing **Java 21 / Spring Boot 3** (Clean Architecture, Virtual Threads, PostgreSQL 16, Flyway, OpenAPI 3, RFC 7807 Problem Details) with **Next.js 15 / TypeScript** via contract-first type generation (`openapi-typescript`).
+Production-oriented B2B SaaS starter pairing **Java 21 / Spring Boot 3** (Clean Architecture, Virtual Threads, PostgreSQL 16, Flyway, OpenAPI 3, RFC 7807 Problem Details) with **Next.js 15 / TypeScript** via contract-first type generation (`openapi-typescript`) and an automated **CI contract-drift gate**.
 
 ---
 
-## Why Lockstep
+## Why This Matters
 
-Full-stack teams lose velocity when backend DTOs and frontend TypeScript interfaces drift silently. In this template, the Spring Boot API is the single source of truth via `/v3/api-docs`, and the Next.js frontend regenerates strict TypeScript types directly from that OpenAPI contract.
+In polyglot stacks, backend Java DTOs and frontend TypeScript interfaces drift silently: an enum value is added or a field becomes nullable, both sides compile independently, and production breaks at runtime.
+
+```mermaid
+flowchart LR
+  A["Spring Boot DTOs (Java 21)"] -->|"springdoc-openapi (/v3/api-docs)"| B["contracts/openapi.json"]
+  B -->|"./scripts/sync-contracts.sh"| C["frontend/src/lib/openapi.d.ts"]
+  C -->|"npm run typecheck & npm test"| D["Next.js 15 App"]
+  B -->|"GitHub Actions: git diff --exit-code"| E["CI Contract-Drift Gate"]
+```
 
 ## Architecture
 
-- **`backend/`** - Java 21 + Spring Boot 3.4 REST API organized in clean layers (`domain`, `application`, `infrastructure`, `api`), Flyway migrations (`V1__init_projects.sql`), `ddl-auto: validate`, Bean Validation, RFC 7807 `problemdetails`, externalized CORS (`WebConfig.java`), Actuator `/actuator/health`, and `springdoc-openapi`.
-- **`frontend/`** - Next.js 15 App Router + TypeScript strict mode (`standalone` output), decoupled `openapi.d.ts` contract + stable `api-types.ts` re-exports, typed `api-client.ts`, and interactive `CreateProjectForm` client component.
-- **`docker-compose.yml`** - Orchestrates PostgreSQL 16 (`pg_isready` healthcheck) -> Spring Boot API (`/actuator/health` healthcheck) -> Next.js frontend.
+- **`backend/`** - Java 21 + Spring Boot 3.4 REST API (`domain`, `application`, `infrastructure`, `api`), Flyway migrations (`V1__init_projects.sql`), `ddl-auto: validate`, Bean Validation, RFC 7807 `problemdetails`, externalized CORS (`WebConfig.java`), Actuator `/actuator/health`, and `springdoc-openapi`.
+- **`contracts/`** - Tracked OpenAPI 3 specification (`contracts/openapi.json`) acting as the single contract source of truth.
+- **`frontend/`** - Next.js 15 App Router + TypeScript strict mode (`standalone` output), generated `openapi.d.ts` + stable `api-types.ts` re-exports, typed `api-client.ts`, `CreateProjectForm` client component, and contract unit tests (`npm test`).
+- **`scripts/sync-contracts.sh`** - Regenerates `frontend/src/lib/openapi.d.ts` from `contracts/openapi.json` (or `--live` from `:8080/v3/api-docs`).
+- **`docs/adr/`** - Architecture Decision Records ([ADR 0001](docs/adr/0001-contract-first-openapi-lockstep.md)).
+- **`docker-compose.yml`** - Orchestrates PostgreSQL 16 (`pg_isready`) -> Spring Boot API (`/actuator/health`) -> Next.js frontend.
 
 ## Quickstart (Docker Compose)
 
 ```bash
+cp .env.example .env
 docker compose up --build
 ```
 
@@ -26,17 +38,19 @@ docker compose up --build
 - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 - Healthcheck: `http://localhost:8080/actuator/health`
 
-## Syncing Frontend Types from Backend OpenAPI
+## Syncing Contracts (Lockstep Workflow)
 
-With the backend running on `:8080`:
+From the repository root:
 
 ```bash
-cd frontend
-npm run sync:api
-npm run typecheck
+# Regenerate TypeScript types from contracts/openapi.json
+./scripts/sync-contracts.sh
+
+# Or pull the live OpenAPI spec from a running backend on :8080 first
+./scripts/sync-contracts.sh --live
 ```
 
-`npm run sync:api` updates `src/lib/openapi.d.ts`, while `src/lib/api-types.ts` keeps stable schema exports for the rest of the frontend.
+In CI (`.github/workflows/ci.yml`), `contract-drift` runs `./scripts/sync-contracts.sh` and fails via `git diff --exit-code frontend/src/lib/openapi.d.ts` if generated types are out of date.
 
 ## Local Development (Without Docker)
 
@@ -54,19 +68,9 @@ mvn spring-boot:run
 cd frontend
 npm ci
 npm run typecheck
+npm test
 npm run dev
 ```
-
-## Environment Variables
-
-| Service | Variable | Default |
-|---|---|---|
-| Backend | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/lockstep` |
-| Backend | `SPRING_DATASOURCE_USERNAME` | `lockstep` |
-| Backend | `SPRING_DATASOURCE_PASSWORD` | `lockstep_dev_password` |
-| Backend | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` |
-| Frontend | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8080` |
-| Frontend | `INTERNAL_API_BASE_URL` | `http://backend:8080` |
 
 ## License
 

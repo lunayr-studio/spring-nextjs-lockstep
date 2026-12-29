@@ -6,6 +6,24 @@ on:
   pull_request:
 
 jobs:
+  contract-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Regenerate TypeScript types and fail on contract drift
+        run: |
+          chmod +x scripts/sync-contracts.sh
+          ./scripts/sync-contracts.sh
+          git diff --exit-code frontend/src/lib/openapi.d.ts
+
   backend:
     runs-on: ubuntu-latest
     steps:
@@ -20,6 +38,7 @@ jobs:
         run: mvn -B test
 
   frontend:
+    needs: contract-drift
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,9 +47,10 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Typecheck and build Next.js
+      - name: Typecheck, test, and build Next.js
         working-directory: frontend
         run: |
           npm ci
           npm run typecheck
+          npm test
           npm run build
