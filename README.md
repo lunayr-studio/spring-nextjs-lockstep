@@ -10,10 +10,12 @@ In polyglot stacks, backend Java DTOs and frontend TypeScript interfaces drift s
 
 ```mermaid
 flowchart LR
-  A["Spring Boot DTOs (Java 21)"] -->|"springdoc-openapi (/v3/api-docs)"| B["contracts/openapi.json"]
-  B -->|"./scripts/sync-contracts.sh"| C["frontend/src/lib/openapi.d.ts"]
-  C -->|"npm run typecheck & npm test"| D["Next.js 15 App"]
-  B -->|"GitHub Actions: git diff --exit-code"| E["CI Contract-Drift Gate"]
+    A[Spring Boot DTOs & Controllers] --> B[OpenAPI Spec]
+    B --> C[Generated TypeScript Types<br/>openapi.d.ts]
+    C --> D[Next.js API Client]
+    D --> E{CI Drift Check}
+    E -- Out of sync --> F[Fail Build]
+    E -- In sync --> G[Ready to Merge]
 ```
 
 ## Architecture
@@ -76,11 +78,13 @@ npm run dev
 
 MIT - [LUNAYR Studio](https://lunayr.fr)
 
-## LUNAYR Reference Stack
+## Lunayr Studio Reference Stack
 
-| Repository | Purpose | Stack |
-|---|---|---|
-| [`spring-nextjs-lockstep`](https://github.com/lunayr-studio/spring-nextjs-lockstep) | Contract-first SaaS with CI drift gate | Java 21, Spring Boot 3, Next.js 15 |
-| [`angular-spring-enterprise-starter`](https://github.com/lunayr-studio/angular-spring-enterprise-starter) | Enterprise B2B portals &amp; ERPs | Java 21, Spring Boot 3, Angular 19 |
-| [`async-llm-worker-kit`](https://github.com/lunayr-studio/async-llm-worker-kit) | Async AI workers with Pydantic fallbacks | Python, FastAPI, Redis |
-| [`playwright-release-gate`](https://github.com/lunayr-studio/playwright-release-gate) | Pre-deploy visual, SEO &amp; a11y CI gate | TypeScript, Playwright, GitHub Actions |
+Part of the open-source engineering portfolio maintained by [Lunayr Studio](https://lunayr.fr):
+
+| Repository | Stack | Focus |
+| :--- | :--- | :--- |
+| [`spring-nextjs-lockstep`](https://github.com/lunayr-studio/spring-nextjs-lockstep) | Java 21 · Spring Boot · Next.js · OpenAPI | Type-safe full-stack contract sync & drift prevention |
+| [`angular-spring-enterprise-starter`](https://github.com/lunayr-studio/angular-spring-enterprise-starter) | Java 21 · Spring Boot 3.4 · Angular | Enterprise patterns: RFC 7807 `ProblemDetail`, MDC correlation IDs, HTTP interceptors |
+| [`playwright-release-gate`](https://github.com/lunayr-studio/playwright-release-gate) | TypeScript · Playwright · GitHub Actions | Reusable CI release gate for `a11y`, `layout`, `links`, and `seo` |
+| [`async-llm-worker-kit`](https://github.com/lunayr-studio/async-llm-worker-kit) | Python · Async Worker · Docker | Queue-backed asynchronous LLM job processing with decoupled API & worker |
